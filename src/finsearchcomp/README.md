@@ -95,7 +95,7 @@ Per-run accuracy: original 0.545, 0.515, 0.424; Harbor 0.545, 0.485, 0.545. The 
 
 Per task, across the 3 runs: Harbor 13 always correct, 12 never, 8 mixed; original 12 always, 13 never, 8 mixed. 19 of 33 tasks are stable and agree on both sides (always or never correct).
 
-Both sides run the same agent version, model, container limits and instruction, and use the same judge prompt with `gpt-5.4`. Harbor side: Harbor 0.26.0. The original side is the upstream repository with the minimal grading fixes and a small agent runner (`parity/run_agent.py`), in [Salliberg/FinSearchComp @ `feb639d`](https://github.com/Salliberg/FinSearchComp/tree/feb639dc54429fcc1963eec36d797247166e6d8a).
+Both sides run the same agent version, model, container limits and instruction, and use the same judge prompt with `gpt-5.4`. Harbor side: Harbor 0.26.0. The original side is the upstream repository with the minimal grading fixes and a small agent runner (`parity/run_agent.py`), in [Salliberg/FinSearchComp @ `2590899`](https://github.com/Salliberg/FinSearchComp/tree/2590899bdaee97bace87e16525cb7494aef1471e). The pinned evidence includes original-side `chat.json` and `eval.json` for all three runs, the retained logs and run configuration, and the Dockerfile used for the preinstalled Harbor agent image.
 
 The parity plan (a cheap agent model, a stronger judge, about 50 tasks) follows the Harbor team's suggestion. `gpt-5.4` was picked as the stronger judge. Upstream does not name its judge; its README quick start runs `eval.py` with `gemini-2.5-flash`.
 
