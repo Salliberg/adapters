@@ -3,17 +3,19 @@ FinSearchComp adapter.
 
 Converts FinSearchComp questions into Harbor task directories.
 
-Scope (593 questions):
-- T2 Simple Historical Lookup (219) and T3 Complex Historical Investigation (172),
-  from data/finsearchcomp_data.json.
-- T1 Time-Sensitive Data Fetching (202), from data/finsearchcomp_akshare_version.json,
-  the split upstream grades with the free AkShare API. Upstream has 203 such
-  questions; (T1)..._096 is left out because upstream's own lookup raises
-  ValueError on its tag/method pair, so it can never be graded.
+Default scope (391 questions): T2 Simple Historical Lookup (219) and
+T3 Complex Historical Investigation (172), from data/finsearchcomp_data.json.
 
-T1 ground truth is live market data. The adapter can embed a dated snapshot in
-each T1 task (--t1-snapshot-dir). The verifier uses it only on the same UTC day
-and fetches live data otherwise. See tests/t1_ground_truth.py.
+Opt-in (--tiers t1): T1 Time-Sensitive Data Fetching (202), from
+data/finsearchcomp_akshare_version.json, the split upstream grades with the free
+AkShare API. Upstream has 203 such questions; (T1)..._096 is left out because
+upstream's own lookup raises ValueError on its tag/method pair, so it can never
+be graded. T1 ground truth is live market data, so T1 is not registered and has
+no parity run. The adapter can embed a dated snapshot in each T1 task
+(--t1-snapshot-dir). The verifier uses it only on the same UTC day and fetches
+live data otherwise. See tests/t1_ground_truth.py.
+
+--split parity generates only the parity subset listed in parity_task_ids.txt.
 
 Source: https://github.com/randomtutu/FinSearchComp (pinned commit below)
 Paper: https://arxiv.org/abs/2509.13160
@@ -44,6 +46,9 @@ SOURCE_SHA256 = {
 }
 
 TIERS = ("t1", "t2", "t3")
+DEFAULT_TIERS = ("t2", "t3")
+SPLITS = ("full", "parity")
+PARITY_TASK_IDS_FILE = Path(__file__).resolve().parents[2] / "parity_task_ids.txt"
 TASK_ORG = "bytedance-seed"
 DATASET_NAME = "finsearchcomp"
 
@@ -149,8 +154,14 @@ class FinSearchCompTask:
         return self.snapshot["ground_truth"] if self.snapshot else ""
 
 
+def parity_task_ids() -> list[str]:
+    """Task ids of the parity subset (parity_task_ids.txt, one id per line)."""
+    lines = PARITY_TASK_IDS_FILE.read_text(encoding="utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
 class FinSearchCompAdapter:
-    """Generates Harbor tasks for FinSearchComp T1, T2 and T3."""
+    """Generates Harbor tasks for FinSearchComp (T2 and T3 by default, T1 opt-in)."""
 
     NAME = DATASET_NAME
 
@@ -165,6 +176,7 @@ class FinSearchCompAdapter:
         tiers: list[str] | None = None,
         t1_snapshot_dir: Path | None = None,
         fetch_t1_snapshot: bool = False,
+        split: str = "full",
         **kwargs: object,
     ):
         self.output_dir = Path(output_dir)
@@ -173,10 +185,13 @@ class FinSearchCompAdapter:
         self.task_ids = task_ids
         self.data_file = data_file
         self.akshare_data_file = akshare_data_file
-        self.tiers = list(tiers or TIERS)
+        self.tiers = list(tiers or DEFAULT_TIERS)
         unknown = set(self.tiers) - set(TIERS)
         if unknown:
             raise ValueError(f"Unknown tiers: {sorted(unknown)}")
+        if split not in SPLITS:
+            raise ValueError(f"Unknown split: {split!r} (expected one of {SPLITS})")
+        self.split = split
         self.t1_snapshot_dir = Path(t1_snapshot_dir) if t1_snapshot_dir else None
         self.fetch_t1_snapshot = fetch_t1_snapshot
         if fetch_t1_snapshot and self.t1_snapshot_dir is None:
@@ -323,6 +338,12 @@ class FinSearchCompAdapter:
     def run(self) -> None:
         self._load_tasks()
         selected = self.tasks
+        if self.split == "parity":
+            wanted = set(parity_task_ids())
+            selected = [t for t in selected if t.id in wanted]
+            if len(selected) != len(wanted):
+                missing = sorted(wanted - {t.id for t in selected})
+                raise ValueError(f"Parity tasks not generated (check --tiers): {missing}")
         if self.task_ids is not None:
             wanted = set(self.task_ids)
             selected = [t for t in selected if t.id in wanted or t.prompt_id in wanted]

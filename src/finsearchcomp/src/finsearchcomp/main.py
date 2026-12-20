@@ -1,4 +1,4 @@
-"""Generate FinSearchComp (T1 + T2 + T3) tasks in Harbor format."""
+"""Generate FinSearchComp tasks in Harbor format (T2 + T3 by default, T1 opt-in)."""
 
 import argparse
 import logging
@@ -50,8 +50,16 @@ def main() -> None:
         "--tiers",
         nargs="+",
         choices=["t1", "t2", "t3"],
-        default=["t1", "t2", "t3"],
-        help="Tiers to generate (default: t1 t2 t3)",
+        default=["t2", "t3"],
+        help="Tiers to generate (default: t2 t3). T1 is opt-in: its ground truth is live "
+        "market data, so it is not registered and has no parity run.",
+    )
+    parser.add_argument(
+        "--split",
+        choices=["full", "parity"],
+        default="full",
+        help="full: every question of --tiers; parity: only the parity subset in "
+        "parity_task_ids.txt (default: full)",
     )
     parser.add_argument(
         "--t1-snapshot-dir",
@@ -78,6 +86,7 @@ def main() -> None:
         tiers=args.tiers,
         t1_snapshot_dir=args.t1_snapshot_dir,
         fetch_t1_snapshot=args.fetch_t1_snapshot,
+        split=args.split,
     )
     try:
         adapter.run()
