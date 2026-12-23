@@ -17,6 +17,7 @@ agents:
 #     model_name: anthropic/claude-haiku-5-5
 #     kwargs:
 #       version: "2.1.329"
+#       disallowed_tools: WebSearch
 
 datasets:
   - path: datasets/finsearchcomp

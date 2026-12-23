@@ -95,7 +95,7 @@ Per-run accuracy: original 0.545, 0.515, 0.424; Harbor 0.545, 0.485, 0.545. The 
 
 Per task, across the 3 runs: Harbor 13 always correct, 12 never, 8 mixed; original 12 always, 13 never, 8 mixed. 19 of 33 tasks are stable and agree on both sides (always or never correct).
 
-Both sides run the same agent version, model, container limits and instruction, and use the same judge prompt with `gpt-5.4`. Harbor side: Harbor 0.26.0. The original side is the upstream repository with the minimal grading fixes and a small agent runner (`parity/run_agent.py`), in [Salliberg/FinSearchComp @ `2590899`](https://github.com/Salliberg/FinSearchComp/tree/2590899bdaee97bace87e16525cb7494aef1471e). The pinned evidence includes original-side `chat.json` and `eval.json` for all three runs, the retained logs and run configuration, and the Dockerfile used for the preinstalled Harbor agent image.
+Both sides run the same agent version, model, container limits and instruction, and use the same judge prompt with `gpt-5.4`. Harbor side: Harbor 0.26.0. The original side is the upstream repository with the minimal grading fixes and a small agent runner (`parity/run_agent.py`), in [Salliberg/FinSearchComp @ `f9a9b33`](https://github.com/Salliberg/FinSearchComp/tree/f9a9b33657d47a9641471a3278d4a33b605b7885). The pinned evidence includes original-side `chat.json` and `eval.json` for all three runs, the retained logs and run configuration, and the Dockerfile used for the preinstalled Harbor agent image.
 
 The parity plan (a cheap agent model, a stronger judge, about 50 tasks) follows the Harbor team's suggestion. `gpt-5.4` was picked as the stronger judge. Upstream does not name its judge; its README quick start runs `eval.py` with `gemini-2.5-flash`.
 
@@ -107,14 +107,14 @@ uv run finsearchcomp --split parity --output-dir ../../datasets/finsearchcomp-pa
 cd ../..
 export JUDGE_MODEL=openai/gpt-5.4 OPENAI_API_KEY=... ANTHROPIC_API_KEY=...
 harbor run -p datasets/finsearchcomp-parity -a claude-code -m anthropic/claude-haiku-5-5 \
-  --ak version=2.1.329 -n 6
+  --ak version=2.1.329 --ak disallowed_tools=WebSearch -n 6
 ```
 
 Reproduce on the original side: see `parity/README.md` in the fork.
 
 **Subset.** 50 tasks were sampled, stratified by tier and region with seed 42 (T1 17, T2 19, T3 14). Parity uses the 33 T2/T3 tasks, listed in `parity_task_ids.txt`. The T1 tasks were dropped together with T1 itself.
 
-**Agent environment.** Harbor's claude-code agent also sets `ANTHROPIC_DEFAULT_*_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL` to the agent model when a custom `ANTHROPIC_BASE_URL` is used. The original-side runner sets only `ANTHROPIC_MODEL`. Parity ran without a custom base URL, so both sides used the same model for every call.
+**Agent environment.** Both parity sides used the same agent image, version, model, instruction, and tool set. Native WebSearch was unavailable; the agents used WebFetch and Bash. The reproduction command above explicitly disallows WebSearch to match that tool set. Harbor's claude-code agent also sets `ANTHROPIC_DEFAULT_*_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL` to the agent model when a custom `ANTHROPIC_BASE_URL` is used. The original-side runner sets only `ANTHROPIC_MODEL`. Parity ran without a custom base URL, so both sides used the same model for every call.
 
 ## Notes & Caveats
 
@@ -130,7 +130,7 @@ Reproduce on the original side: see `parity/README.md` in the fork.
   - `market_data.py` reads snapshot CSVs without a dtype, so `代码` becomes an integer and every code with a leading zero (for example `002230`, `00700`, `000300`) never matches: 41 of 202 T1 questions get no ground truth from upstream's own sample snapshot. The vendored copy reads `代码` as text (3 misses left).
   - `requirements.txt` allows any `akshare>=1.17.0`, but 1.20.44 renamed `forex_spot_em`, `stock_zh_index_spot_em` and `stock_hk_index_spot_em`. The verifier pins 1.20.43.
 - **Empty replies** score 0. Upstream skips them instead.
-- **Web access and public answers.** The agent has public network access, and the reference answers are public in the upstream repository. An agent could look them up. In the parity trajectories (both sides, all runs), no agent fetched the upstream repository or dataset.
+- **Web access and public answers.** The agent has public network access, and the reference answers are public in the upstream repository. An agent could look them up. I checked the Harbor trajectories and the original-side `chat.json` / `eval.json` files locally; no answer fetched the upstream repository or dataset.
 - **Agent errors count as 0.** In Harbor parity run 3, `t3-complex-historical-investigation-039` failed because its container was killed (exit 137, an infrastructure failure) and is scored 0. That task scored 0 in every other run on both sides. Leaving it out gives 18/32 = 0.5625 for run 3, and the ranges still overlap.
 - **T2/T3 answers can drift.** They are historical, but agencies revise published figures. For example, SAFE's revised BOP table (2026-09-29) gives China's 2024 current-account balance as ≈4623 ×10⁸ USD, while the reference (4220, ±1%) matches the earlier preliminary release. An agent that finds the revised figure is scored 0. This is upstream behaviour and is kept unchanged.
 - **Judge model.** Upstream does not state the judge model (its README quick start uses `gemini-2.5-flash`). It is set with `JUDGE_MODEL`; parity used `gpt-5.4`.
